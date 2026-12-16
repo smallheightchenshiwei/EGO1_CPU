@@ -2,14 +2,39 @@
 
 本项目实现了一个基于 LoongArch LA32 子集的 32 位五级流水线 CPU，支持 24 条指令，
 含乘法、除法、取余、访存、条件分支、无条件跳转和链接跳转，并已在
-Vivado 2019.1 中完成综合、实现、时序收敛和 Bitstream 生成。
+Vivado 2019.1 中完成综合、实现、时序收敛和 Bitstream 生成，且已在
+依元素科技 EGO1 标准版开发板上完成第一次 FPGA 实机测试。
 
-- 器件：`xc7a35tcsg324-1`（EGO1 开发板）
+- 开发板：依元素科技 EGO1 标准版
+- FPGA：`XC7A35T-1CSG324C`（Vivado 器件 `xc7a35tcsg324-1`）
 - 流水线：IF → ID → EX → MEM → WB
 - 工作分支：`work/final-24h`
 - 最终仿真：17 个 Testbench，**792 PASS / 0 FAIL**
 - 最终实现：**WNS = +7.372 ns，WHS = +0.079 ns，时序约束全部满足**
+- 第一次 FPGA 实机测试：**通过**（用户 LED 显示 `1010_0101` / `0xA5`）
 - Bitstream：`vivado/bitstream/fpga_top.bit`
+- 最终测试报告：[doc/最终测试报告.md](doc/最终测试报告.md)
+- 完整文件清单：[doc/项目文件清单.md](doc/项目文件清单.md)
+
+---
+
+## 项目进度与验收状态
+
+| 阶段 | 状态 | 证据/说明 |
+|---|---|---|
+| 工程整合与备份 | 完成 | 已整合 `origin/dev_A`；备份分支 `backup/pre-integration-20261216`；两个 stash 保留 |
+| 单周期 CPU 基线 | 完成，仿真通过 | 3 个整机 Testbench，53 PASS / 0 FAIL |
+| 五级流水线 CPU | 完成 | `rtl/pipeline_cpu.v`，IF/ID/EX/MEM/WB 全部实现 |
+| 冒险处理 | 完成 | forward、load-use、stall、flush、分支优先级、WB→ID 旁路 |
+| 整机仿真回归 | 通过 | 17 个 Testbench，**792 PASS / 0 FAIL** |
+| A/B 学号个性化测试 | 通过 | A=116 项、B=118 项，共 234 项个性化数据 |
+| Vivado 综合/实现/时序 | 通过 | WNS +7.372 ns，WHS +0.079 ns，WPWS +4.500 ns |
+| Bitstream | 已生成 | `vivado/bitstream/fpga_top.bit`，2,192,116 字节 |
+| 第一次 FPGA 实机测试 | **通过** | EGO1 标准版，Hardware Manager 下载，LED = 1010_0101（0xA5） |
+| 最终测试报告 | 已完成 | [doc/最终测试报告.md](doc/最终测试报告.md) |
+| 课程设计报告（Word） | 待学生本人完成 | 模板要求需本人撰写并补充数据通路图、Vivado 截图、实机照片、原创性声明等 |
+
+项目技术验收状态：**通过**（功能仿真、A/B 个性化测试、综合、实现、时序、Bitstream、首次实机测试均通过）。
 
 ---
 
@@ -76,7 +101,11 @@ vivado/
   EGO1_CPU/                Vivado 工程
   reports/                 最终实现报告（时序、利用率、DRC、时钟、IO 引脚）
   bitstream/fpga_top.bit   最终 Bitstream
-doc/                       原有课程设计文档
+doc/                       设计规范、仿真记录与最终报告
+  最终测试报告.md           项目最终测试/验收报告
+  项目文件清单.md           完整交付文件清单
+  仿真记录/                 原有模块仿真截图
+实验报告模板及要求/         课程设计报告模板与提交格式要求（参考）
 ```
 
 ---
@@ -150,10 +179,11 @@ A、B 数据在同一份整机程序中共同参与，A/B 基本各半，奇数�
 - LED[0..7]：`F6, G4, G3, J4, H4, J3, J2, K2`
 - LED 按既有实验工程惯例为高电平点亮
 
-若实际板卡版本或接线不同，请以板卡资料或实验课提供的 XDC 为准，
+上述引脚已与 EGO1 官方手册核对一致，并已在标准版 EGO1 上完成第一次实机测试。
+若你的板卡版本或接线不同，请以板卡资料或实验课提供的 XDC 为准，
 修改 `constraints/EGO1_CPU.xdc` 即可。
 
-### 4.2 上板步骤
+### 4.2 上板步骤（已按此流程完成首次实机测试）
 
 1. 用 Vivado 2019.1 打开 `vivado/EGO1_CPU/EGO1_CPU.xpr`
 2. 确认顶层为 `fpga_top`，约束文件为 `constraints/EGO1_CPU.xdc`
@@ -176,6 +206,27 @@ python test/gen_board_program.py
 SLL.W、SRL.W、SRA.W、SLLI.W、MUL.W、DIV.W、MOD.W、ANDI、ORI、ST.W/LD.W、
 BEQ（taken/not taken）、BNE（taken/not taken）、BLT（taken/not taken）、B、BL
 （链接值与错误路径跳过）。
+
+### 4.4 第一次 FPGA 实机测试记录
+
+本记录由项目负责人现场实测后提供，报告更新日期为 2026-12-17。
+
+| 测试项 | 实测记录 |
+|---|---|
+| 开发板 | 依元素科技 EGO1 标准版 |
+| FPGA | XC7A35T-1CSG324C |
+| 下载文件 | `fpga_top.bit` |
+| 烧录方式 | Vivado Hardware Manager |
+| 实测用户 LED | D1～D8 |
+| 实测状态 | **1010_0101（0xA5）** |
+| 结论 | **第一次 FPGA 实机测试通过** |
+
+实测状态与设计预期一致：开发板自检程序全部通过后 `r31 = 0xA5A5A5A5`，
+`fpga_top` 将签名低 8 位 `0xA5` 输出到用户 LED，因此应观察到 `1010_0101`。
+本次实测确认了 Bitstream 下载、时钟与复位、板级自检程序以及 LED 状态锁存均工作正常。
+
+XDC 中这 8 颗用户 LED 对应的 FPGA 引脚组为
+`F6 / G4 / G3 / J4 / H4 / J3 / J2 / K2`。
 
 ---
 
@@ -239,4 +290,33 @@ vivado -mode batch -nojournal -nolog -source vivado/scripts/build_bitstream.tcl
 - 仅实现课程要求的 24 条指令，不含中断、异常、Cache、MMU、乘累加等
 - 指令 ROM/数据 RAM 均为 256 × 32 位
 - 学号只用于 Testbench 的确定性数据生成，不参与功能 RTL
-- 开发板引脚取自本机既有 EGO1 实验工程，上板前请与实际板卡核对
+- 开发板引脚已与 EGO1 官方定义核对，并完成第一次实机测试
+- 实机测试目前只完成第一次功能验证，尚未进行长期稳定性、断电后 SPI Flash 自启动验证；
+  当前 Bitstream 通过 JTAG 下载，掉电后不保存
+- DRC 报告中的 12 条 DSP 流水级建议未处理，不影响当前 1 MHz CPU 时钟下的功能
+
+---
+
+## 8. 最终交付与课程报告说明
+
+- 工程功能基线提交：`8d6416e1cf5db3ab681fe24a6c613fd923eb352b`
+  （五级流水线验证、Bitstream、约束、仿真报告均已在该提交中）
+- 本次文档更新提交：当前分支 `work/final-24h` 的 HEAD，见最终交付说明或 `git log -1`
+- 最终测试报告：[doc/最终测试报告.md](doc/最终测试报告.md)
+- 完整文件清单：[doc/项目文件清单.md](doc/项目文件清单.md)
+- 本次更新仅修改 README、最终测试报告、文件清单等文档，并保留模板参考文件；
+  未修改 RTL、XDC、Vivado 工程、Bitstream 或既有仿真报告
+- 未执行 `git push`；备份分支和两个 stash 均保留
+
+课程设计报告模板及提交要求已同步到工作区：
+
+- [2026.12系统硬件综合设计报告模板.docx](实验报告模板及要求/2026.12系统硬件综合设计报告模板.docx)
+- [课程设计报告提交时间和报告格式要求通知.docx](实验报告模板及要求/课程设计报告提交时间和报告格式要求通知.docx)
+
+按课程要求，正式用于提交的课程设计报告必须由学生本人独立撰写，不能直接用
+AI 生成提交版本。本仓库交付的 [doc/最终测试报告.md](doc/最终测试报告.md)
+是项目层面的最终测试与验收报告，不是课程设计报告提交版。正式提交前还需要
+学生本人按模板补充：CPU 数据通路图、Vivado 运行截图及波形文字说明、开发板
+实验照片、核心代码与测试程序汇编附录、原创性声明和签名等。课程设计报告只需
+提交 Word 版，命名方式为 `学号-姓名-班级-系统硬件综合设计报告.docx`，
+具体提交时间和方式以通知文件为准。
