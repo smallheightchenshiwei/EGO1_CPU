@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module regfile (
     input clk,//时钟信号
     input reset,//同步复位信号，高有效，复位时清零

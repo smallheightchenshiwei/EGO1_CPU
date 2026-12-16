@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 
 module data_ram (
     input         clk,       // 时钟信号

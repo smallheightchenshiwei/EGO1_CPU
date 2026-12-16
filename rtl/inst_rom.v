@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 
 module inst_rom (
     input  [31:0] addr,    // 指令地址输入

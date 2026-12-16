@@ -24,3 +24,13 @@ vivado/**/*.cache/
 vivado/**/*.hw/
 vivado/**/*.ip_user_files/
 vivado/**/.Xil/
+
+# xsim command-line temporary files
+sim/xsim_work/
+*.pb
+xsim.dir/
+*.wcfg
+*.wdb
+*.jou
+*.log
+*.str

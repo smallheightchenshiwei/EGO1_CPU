@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module divider (
     input  [31:0] dividend,
     input  [31:0] divisor,
