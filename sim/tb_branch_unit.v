@@ -56,63 +56,63 @@ module tb_branch_unit;
         src1 = 32'd5;
         src2 = 32'd5;
 
-        // 1. NONE£º²»Ìø×ª
+        // 1. NONEï¼šä¸è·³è½¬
         branch_type = 3'd0;
         check_branch(1'b0, 32'h00000000, "NONE");
 
-        // 2. BEQ£ºÏàµÈ£¬Ìø×ª
+        // 2. BEQï¼šç›¸ç­‰ï¼Œè·³è½¬
         branch_type = 3'd1;
         src1 = 32'd5;
         src2 = 32'd5;
         check_branch(1'b1, 32'h00001010, "BEQ true");
 
-        // 3. BEQ£º²»ÏàµÈ£¬²»Ìø×ª
+        // 3. BEQï¼šä¸ç›¸ç­‰ï¼Œä¸è·³è½¬
         src2 = 32'd6;
         check_branch(1'b0, 32'h00000000, "BEQ false");
 
-        // 4. BNE£º²»ÏàµÈ£¬Ìø×ª
+        // 4. BNEï¼šä¸ç›¸ç­‰ï¼Œè·³è½¬
         branch_type = 3'd2;
         check_branch(1'b1, 32'h00001010, "BNE true");
 
-        // 5. BNE£ºÏàµÈ£¬²»Ìø×ª
+        // 5. BNEï¼šç›¸ç­‰ï¼Œä¸è·³è½¬
         src2 = 32'd5;
         check_branch(1'b0, 32'h00000000, "BNE false");
 
-        // 6. BLT£ºÓĞ·ûºÅ  -1 < 1£¬Ìø×ª
+        // 6. BLTï¼šæœ‰ç¬¦å·  -1 < 1ï¼Œè·³è½¬
         branch_type = 3'd3;
         src1 = 32'hFFFFFFFF;
         src2 = 32'd1;
         check_branch(1'b1, 32'h00001010, "BLT signed true");
 
-        // 7. BLT£ºÓĞ·ûºÅ  1 < -1£¬²»³ÉÁ¢
+        // 7. BLTï¼šæœ‰ç¬¦å·  1 < -1ï¼Œä¸æˆç«‹
         src1 = 32'd1;
         src2 = 32'hFFFFFFFF;
         check_branch(1'b0, 32'h00000000, "BLT signed false");
 
-        // 8. B£ºÎŞÌõ¼şÌø×ª
+        // 8. Bï¼šæ— æ¡ä»¶è·³è½¬
         branch_type = 3'd4;
         check_branch(1'b1, 32'h00001010, "B unconditional");
 
-        // 9. BL£ºÎŞÌõ¼şÌø×ª
+        // 9. BLï¼šæ— æ¡ä»¶è·³è½¬
         branch_type = 3'd5;
         check_branch(1'b1, 32'h00001010, "BL unconditional");
 
-        // 10. ÕıÆ«ÒÆ£ºÖ±½Ó¼ÆËã PC + imm
+        // 10. æ­£åç§»ï¼šç›´æ¥è®¡ç®— PC + imm
         branch_type = 3'd4;
         pc = 32'h00002000;
         imm = 32'h00000004;
         check_branch(1'b1, 32'h00002004, "Positive offset");
 
-        // 11. ¸ºÆ«ÒÆ£ºÖ±½Ó¼ÆËã PC + imm
+        // 11. è´Ÿåç§»ï¼šç›´æ¥è®¡ç®— PC + imm
         pc = 32'h00002000;
         imm = 32'hFFFFFFFC;
         check_branch(1'b1, 32'h00001FFC, "Negative offset");
 
-        // 12. ·Ç·¨ branch_type = 6
+        // 12. éæ³• branch_type = 6
         branch_type = 3'd6;
         check_branch(1'b0, 32'h00000000, "Invalid type 6");
 
-        // 13. ·Ç·¨ branch_type = 7
+        // 13. éæ³• branch_type = 7
         branch_type = 3'd7;
         check_branch(1'b0, 32'h00000000, "Invalid type 7");
 
