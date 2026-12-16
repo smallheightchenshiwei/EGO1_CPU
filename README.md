@@ -74,7 +74,7 @@ test/
 vivado/
   scripts/                 Vivado 批处理脚本
   EGO1_CPU/                Vivado 工程
-  reports/                 最终实现报告（时序、利用率、DRC、时钟）
+  reports/                 最终实现报告（时序、利用率、DRC、时钟、IO 引脚）
   bitstream/fpga_top.bit   最终 Bitstream
 doc/                       原有课程设计文档
 ```
@@ -215,6 +215,8 @@ vivado -mode batch -nojournal -nolog -source vivado/scripts/build_bitstream.tcl
 
 - DRC：0 Errors，12 Warnings（均为 DSP 输入/输出流水级建议，不影响当前 1 MHz CPU 时钟）
 - 报告：`vivado/reports/`
+- IO 引脚确认（`vivado/reports/io.rpt`）：`clk=P17`、`reset_n=P15`、
+  `led[0..7]=F6,G4,G3,J4,H4,J3,J2,K2`，均与 XDC 一致
 
 ---
 
