@@ -20,7 +20,8 @@ module pipeline_cpu (
     output [31:0] debug_pc,
     output [31:0] debug_inst,
     output [31:0] debug_wb_data,
-    output [4:0]  debug_wb_reg
+    output [4:0]  debug_wb_reg,
+    output        debug_wb_we
 );
 
     // -----------------------------------------------------------------
@@ -134,6 +135,7 @@ module pipeline_cpu (
     assign debug_inst    = if_inst;
     assign debug_wb_data = mem_wb_data;
     assign debug_wb_reg  = mem_wb_rd;
+    assign debug_wb_we   = regfile_we;
 
     // -----------------------------------------------------------------
     // IF 阶段

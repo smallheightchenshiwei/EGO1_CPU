@@ -1,0 +1,240 @@
+# 32 位五级流水线 CPU（EGO1 / XC7A35T）
+
+本项目实现了一个基于 LoongArch LA32 子集的 32 位五级流水线 CPU，支持 24 条指令，
+含乘法、除法、取余、访存、条件分支、无条件跳转和链接跳转，并已在
+Vivado 2019.1 中完成综合、实现、时序收敛和 Bitstream 生成。
+
+- 器件：`xc7a35tcsg324-1`（EGO1 开发板）
+- 流水线：IF → ID → EX → MEM → WB
+- 工作分支：`work/final-24h`
+- 最终仿真：17 个 Testbench，**792 PASS / 0 FAIL**
+- 最终实现：**WNS = +7.372 ns，WHS = +0.079 ns，时序约束全部满足**
+- Bitstream：`vivado/bitstream/fpga_top.bit`
+
+---
+
+## 1. 主要特性
+
+### 1.1 指令集（24 条）
+
+算术/逻辑：`ADD.W` `SUB.W` `ADDI.W` `SLT` `AND` `OR` `XOR` `ANDI` `ORI`  
+移位：`SLL.W` `SRL.W` `SRA.W` `SLLI.W`  
+乘除：`MUL.W` `DIV.W` `MOD.W`  
+访存：`LD.W` `ST.W`  
+分支/跳转：`BEQ` `BNE` `BLT` `B` `BL`  
+常量：`LU12I.W`
+
+编码与语义完全以 `rtl/decoder.v` 和现有单周期 CPU 为准，未凭 LoongArch 惯例猜测。
+
+### 1.2 五级流水线与冒险处理
+
+- IF/ID、ID/EX、EX/MEM、MEM/WB 四级流水寄存器
+- EX/MEM、MEM/WB 两级数据前递（`rtl/forwarding_unit.v`）
+- load-use 检测与暂停（`rtl/hazard_unit.v`）
+- EX 级解析分支/跳转；跳转成功时冲刷 IF/ID 和 ID/EX
+- 分支/跳转优先于 load-use 暂停（PC 优先级：reset > stall > redirect）
+- ID 级增加 MEM/WB 写回旁路，处理相隔 3 条指令的 RAW 冒险
+- 分支目标、跳转链接值、store 数据、store 基址均支持前递
+- R0 恒为 0
+- 乘法使用 ALU，除法/取余使用组合逻辑 `divider`，二者都在 EX 级完成
+
+### 1.3 开发板运行机制
+
+- `rtl/fpga_top.v` 为开发板顶层：系统时钟 100 分频生成约 1 MHz CPU 时钟，
+  保证含组合除法的设计能在板卡上稳定运行
+- `rtl/inst_rom.v` 中固化了一份 166 条指令的自检程序，覆盖全部 24 条指令，
+  共 28 项自检；`test/gen_board_program.py` 是它的生成脚本
+- 自检全部通过后 `r31 = 0xA5A5A5A5`；失败时 `r31 = 0xE0 + 失败测试编号`
+- `fpga_top` 在 WB 写 r31 时锁存签名，用 8 个 LED 显示低 8 位
+- 成功签名低 8 位为 `0xA5`
+
+---
+
+## 2. 目录结构
+
+```
+rtl/                       CPU RTL
+  decoder.v                24 条指令译码器（原有）
+  alu.v / divider.v        运算与除法（原有）
+  regfile.v / data_ram.v   寄存器堆、数据 RAM（原有）
+  inst_rom.v               指令 ROM（内容为开发板自检程序）
+  pc.v / branch_unit.v     取指 PC、分支单元（原有）
+  pipeline_cpu.v           五级流水线顶层（新增）
+  forwarding_unit.v        前递单元（新增）
+  hazard_unit.v            冒险检测单元（新增）
+  fpga_top.v               开发板顶层（新增）
+  single_cycle_cpu.v       单周期参考 CPU（原有）
+sim/                       Testbench 与仿真脚本
+  run_xsim.ps1             一键运行全部 Testbench
+  tb_*.v                   17 个 Testbench
+constraints/EGO1_CPU.xdc   时钟、复位、LED 引脚约束
+test/
+  gen_board_program.py     开发板自检程序生成脚本
+  board_program.hex/.lst   生成的机器码与清单
+vivado/
+  scripts/                 Vivado 批处理脚本
+  EGO1_CPU/                Vivado 工程
+  reports/                 最终实现报告（时序、利用率、DRC、时钟）
+  bitstream/fpga_top.bit   最终 Bitstream
+doc/                       原有课程设计文档
+```
+
+---
+
+## 3. 仿真
+
+### 3.1 一键运行
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sim\run_xsim.ps1
+```
+
+只跑指定 Testbench：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sim\run_xsim.ps1 -Tests tb_pipeline_cpu_hazard
+```
+
+脚本使用 Vivado 2019.1 的 `xvlog` / `xelab` / `xsim`，完整日志在
+`sim/xsim_work/logs/`，每个 Testbench 的真实 PASS/FAIL 行会被汇总。
+
+### 3.2 最终回归结果
+
+| 类别 | Testbench | PASS | FAIL |
+|---|---|---:|---:|
+| 基础模块 | alu / branch_unit / data_ram / decoder / divider / inst_rom / pc / regfile | 78 | 0 |
+| 单周期整机基线 | basic / boundary / branch | 53 | 0 |
+| 流水线整机 | basic / boundary / branch | 53 | 0 |
+| 流水线冒险专项 | tb_pipeline_cpu_hazard | 30 | 0 |
+| 开发板自检程序 | tb_pipeline_cpu_board | 2 | 0 |
+| A/B 随机差分整机 | tb_pipeline_vs_single_random | 576 | 0 |
+| **合计** | **17 个 Testbench** | **792** | **0** |
+
+冒险专项覆盖：load-use（ADD/MUL/分支/store 数据/store 基址）、距离 3 的 RAW、
+分支前递、错误路径寄存器与 store 冲刷、BL 链接值前递、分支跳转前递。
+
+### 3.3 A/B 学号个性化测试
+
+Testbench：`sim/tb_pipeline_vs_single_random.v`
+
+- 使用完整学号作为 LCG 初值：
+  - A：`2024218721`
+  - B：`2024218708`
+- LCG：`state = state * 1664525 + 1013904223 (mod 2^32)`
+- 学号只出现在 Testbench 中，功能 RTL 内不包含学号
+- 每个阶段生成 243 条指令，运行两阶段，共比较两次完整架构状态
+- 同一机器码分别装入单周期参考 CPU 和五级流水线 CPU，运行后逐项比较：
+  32 个寄存器 + 256 个数据 RAM 字，每阶段 288 项，两阶段共 **576** 项
+- 固定边界数据：`0, 1, -1, 0x80000000, 0x7FFFFFFF, 0xFFFFF000`
+- 数据配额统计（程序内实际打印）：
+
+```
+A data items used = 116
+B data items used = 118
+Total data items  = 234
+```
+
+A、B 数据在同一份整机程序中共同参与，A/B 基本各半，奇数时 B 略多。
+
+---
+
+## 4. 开发板验证
+
+### 4.1 约束来源
+
+工程原有目录中没有 XDC。引脚信息取自本机已有的 EGO1 课程实验工程，
+与本次器件 `xc7a35tcsg324-1` 一致：
+
+- 系统时钟：`P17`，100 MHz
+- 复位按键：`P15`，低有效
+- LED[0..7]：`F6, G4, G3, J4, H4, J3, J2, K2`
+- LED 按既有实验工程惯例为高电平点亮
+
+若实际板卡版本或接线不同，请以板卡资料或实验课提供的 XDC 为准，
+修改 `constraints/EGO1_CPU.xdc` 即可。
+
+### 4.2 上板步骤
+
+1. 用 Vivado 2019.1 打开 `vivado/EGO1_CPU/EGO1_CPU.xpr`
+2. 确认顶层为 `fpga_top`，约束文件为 `constraints/EGO1_CPU.xdc`
+3. 连接开发板，使用 Hardware Manager 下载
+   `vivado/bitstream/fpga_top.bit`
+4. 按下并释放复位键（P15）
+5. 观察 8 个 LED：
+   - 显示 `0xA5`（即 LED0、LED2、LED5、LED7 亮）表示全部 24 条指令自检通过
+   - 显示 `0xE1`～`0xFC` 表示对应编号的自检失败，失败编号与测试项的对应关系见
+     `test/board_program.lst`
+6. 若需重新生成测试程序并重跑仿真，可执行：
+
+```bash
+python test/gen_board_program.py
+```
+
+### 4.3 自检程序覆盖
+
+28 项自检覆盖：ADDI.W、LU12I.W、ADD.W、SUB.W、SLT（真/假）、AND、OR、XOR、
+SLL.W、SRL.W、SRA.W、SLLI.W、MUL.W、DIV.W、MOD.W、ANDI、ORI、ST.W/LD.W、
+BEQ（taken/not taken）、BNE（taken/not taken）、BLT（taken/not taken）、B、BL
+（链接值与错误路径跳过）。
+
+---
+
+## 5. Vivado 流程与结果
+
+### 5.1 批处理脚本
+
+```bash
+vivado -mode batch -nojournal -nolog -source vivado/scripts/update_project.tcl
+vivado -mode batch -nojournal -nolog -source vivado/scripts/build_bitstream.tcl
+```
+
+- `update_project.tcl`：把流水线 RTL、TBs 和 XDC 加入工程，顶层设为 `fpga_top`
+- `build_bitstream.tcl`：重新综合、实现、写 Bitstream 并导出报告
+
+### 5.2 最终实现结果
+
+- 综合：`synth_design Complete!`
+- 实现与 Bitstream：`write_bitstream Complete!`
+- 时钟：
+  - `sys_clk`：100 MHz（10 ns）
+  - `cpu_clk`：1 MHz（1000 ns，由 `u_clk_bufg/O` 输出）
+- 时序：
+  - WNS = **+7.372 ns**
+  - TNS = 0，0 个失败端点
+  - WHS = **+0.079 ns**
+  - WPWS = **+4.500 ns**
+- 资源：
+
+| 资源 | 使用 | 可用 | 利用率 |
+|---|---:|---:|---:|
+| Slice LUTs | 4027 | 20800 | 19.36% |
+| Slice Registers | 1468 | 41600 | 3.53% |
+| DSP | 3 | 90 | 3.33% |
+| Block RAM | 0 | 50 | 0% |
+| Bonded IOB | 10 | 210 | 4.76% |
+
+- DRC：0 Errors，12 Warnings（均为 DSP 输入/输出流水级建议，不影响当前 1 MHz CPU 时钟）
+- 报告：`vivado/reports/`
+
+---
+
+## 6. Git 整合记录
+
+- 当前分支：`work/final-24h`
+- 安全备份分支：`backup/pre-integration-20261216`（指向整合前 `dev_B` 的 `9209b06`）
+- 已整合 `origin/dev_A` 的 Decoder、ALU、Data RAM、单周期 CPU、模块接口文档及全部测试
+- 本机 UTF-8 编码修改和 Vivado 工程路径修改已保留
+- 两个原有 stash 均保留：`stash@{0}`、`stash@{1}`
+- 未执行任何 `git push`
+
+---
+
+## 7. 已知限制
+
+- 流水线分支在 EX 级解析，跳转成功有 2 个周期的冲刷代价；没有分支预测
+- 除法/取余为组合逻辑，EX 级路径较长，因此开发板顶层使用 1 MHz CPU 时钟；
+  若需更高主频，需要把除法器改为多周期实现并增加相应暂停控制
+- 仅实现课程要求的 24 条指令，不含中断、异常、Cache、MMU、乘累加等
+- 指令 ROM/数据 RAM 均为 256 × 32 位
+- 学号只用于 Testbench 的确定性数据生成，不参与功能 RTL
+- 开发板引脚取自本机既有 EGO1 实验工程，上板前请与实际板卡核对

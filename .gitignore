@@ -34,3 +34,7 @@ xsim.dir/
 *.jou
 *.log
 *.str
+
+# Vivado scratch build directories (final reports are copied to vivado/reports/)
+vivado/build_synth/
+vivado/build_impl/
