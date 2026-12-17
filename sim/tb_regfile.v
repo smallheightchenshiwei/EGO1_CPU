@@ -16,6 +16,9 @@ module tb_regfile;
     wire [31:0] rdata1;
     wire [31:0] rdata2;
 
+    integer pass_count;
+    integer fail_count;
+
     // 实例化寄存器堆
     regfile uut (
         .clk(clk),
@@ -37,6 +40,9 @@ module tb_regfile;
 
     initial begin
 
+        pass_count = 0;
+        fail_count = 0;
+
         // 初始化输入信号
         reset = 1;
         we = 0;
@@ -52,10 +58,14 @@ module tb_regfile;
         raddr2 = 2;
         #1;
 
-        if (rdata1 !== 32'd0 || rdata2 !== 32'd0)
+        if (rdata1 !== 32'd0 || rdata2 !== 32'd0) begin
             $display("错误：寄存器复位测试失败");
-        else
+            fail_count = fail_count + 1;
+        end
+        else begin
             $display("通过：寄存器复位测试");
+            pass_count = pass_count + 1;
+        end
 
         // 测试2：向寄存器1写入数据
         @(negedge clk);
@@ -68,10 +78,14 @@ module tb_regfile;
         we = 0;
         raddr1 = 1;
 
-        if (rdata1 !== 32'h12345678)
+        if (rdata1 !== 32'h12345678) begin
             $display("错误：寄存器1写入测试失败");
-        else
+            fail_count = fail_count + 1;
+        end
+        else begin
             $display("通过：寄存器1写入测试");
+            pass_count = pass_count + 1;
+        end
 
         // 测试3：向寄存器2写入数据
         @(negedge clk);
@@ -86,10 +100,14 @@ module tb_regfile;
         raddr2 = 2;
 
         if (rdata1 !== 32'h12345678 ||
-            rdata2 !== 32'hABCDEF01)
+            rdata2 !== 32'hABCDEF01) begin
             $display("错误：双端口读取测试失败");
-        else
+            fail_count = fail_count + 1;
+        end
+        else begin
             $display("通过：双端口读取测试");
+            pass_count = pass_count + 1;
+        end
         // 测试4：禁止修改0号寄存器
         @(negedge clk);
         we = 1'b1;
@@ -107,13 +125,19 @@ module tb_regfile;
         raddr1 = 5'd0;
         #1;
 
-        if (rdata1 !== 32'h00000000)
+        if (rdata1 !== 32'h00000000) begin
            $display("错误：0号寄存器保护测试失败，读出数据=%h", rdata1);
-        else
+           fail_count = fail_count + 1;
+        end
+        else begin
            $display("通过：0号寄存器保护测试");
+           pass_count = pass_count + 1;
+        end
 
         // 测试结束
         $display("寄存器堆测试结束");
+        $display("PASS = %0d", pass_count);
+        $display("FAIL = %0d", fail_count);
         $finish;
     end
 
