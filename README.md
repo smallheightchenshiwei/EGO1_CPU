@@ -13,8 +13,15 @@ Vivado 2019.1 中完成综合、实现、时序收敛和 Bitstream 生成，且�
 - 最终实现：**WNS = +7.372 ns，WHS = +0.079 ns，时序约束全部满足**
 - 第一次 FPGA 实机测试：**通过**（用户 LED 显示 `1010_0101` / `0xA5`）
 - Bitstream：`vivado/bitstream/fpga_top.bit`
+- 远程仓库：`https://github.com/smallheightchenshiwei/EGO1_CPU.git`
+- 远程分支：`work/final-24h`
 - 最终测试报告：[doc/最终测试报告.md](doc/最终测试报告.md)
 - 完整文件清单：[doc/项目文件清单.md](doc/项目文件清单.md)
+- **答辩 PPT**：[答辩材料/EGO1_32位五级流水线CPU_答辩.pptx](答辩材料/EGO1_32位五级流水线CPU_答辩.pptx)（另附 PDF）
+- **A 个人讲稿与问答**：[答辩材料/A_答辩讲稿与问答.md](答辩材料/A_答辩讲稿与问答.md)
+- **B 个人讲稿与问答**：[答辩材料/B_答辩讲稿与问答.md](答辩材料/B_答辩讲稿与问答.md)
+- **共同高频问题**：[答辩材料/共同答辩高频问题.md](答辩材料/共同答辩高频问题.md)
+- **技术风险核查**：[答辩材料/技术风险核查.md](答辩材料/技术风险核查.md)
 
 ---
 
@@ -32,6 +39,8 @@ Vivado 2019.1 中完成综合、实现、时序收敛和 Bitstream 生成，且�
 | Bitstream | 已生成 | `vivado/bitstream/fpga_top.bit`，2,192,116 字节 |
 | 第一次 FPGA 实机测试 | **通过** | EGO1 标准版，Hardware Manager 下载，LED = 1010_0101（0xA5） |
 | 最终测试报告 | 已完成 | [doc/最终测试报告.md](doc/最终测试报告.md) |
+| 答辩 PPT 与个人材料 | 已完成 | [答辩材料/](答辩材料/)：12 页 PPT、A/B 讲稿、共同高频问题 |
+| 技术风险核查 | 已完成 | 除法器为组合逻辑；个人独立测试记录口径见 [技术风险核查](答辩材料/技术风险核查.md) |
 | 课程设计报告（Word） | 待学生本人完成 | 模板要求需本人撰写并补充数据通路图、Vivado 截图、实机照片、原创性声明等 |
 
 项目技术验收状态：**通过**（功能仿真、A/B 个性化测试、综合、实现、时序、Bitstream、首次实机测试均通过）。
@@ -106,6 +115,14 @@ doc/                       设计规范、仿真记录与最终报告
   最终答辩分工与统一口径.md  最终答辩职责、历史贡献与统一口径
   项目文件清单.md           完整交付文件清单
   仿真记录/                 原有模块仿真截图
+答辩材料/                   最终答辩材料
+  EGO1_32位五级流水线CPU_答辩.pptx / .pdf
+  A_答辩讲稿与问答.md
+  B_答辩讲稿与问答.md
+  共同答辩高频问题.md
+  技术风险核查.md
+  assets/cpu_architecture.png
+  build_ppt.py / make_assets.py
 实验报告模板及要求/         课程设计报告模板与提交格式要求（参考）
 ```
 
@@ -272,14 +289,31 @@ vivado -mode batch -nojournal -nolog -source vivado/scripts/build_bitstream.tcl
 
 ---
 
-## 6. Git 整合记录
+## 6. Git 整合与 GitHub 交付
 
 - 当前分支：`work/final-24h`
+- 远程仓库：`https://github.com/smallheightchenshiwei/EGO1_CPU.git`
+- 远程分支：`origin/work/final-24h`（已推送，未强制推送）
+- 远程原有的 `dev_A`、`dev_B` 未被覆盖
 - 安全备份分支：`backup/pre-integration-20261216`（指向整合前 `dev_B` 的 `9209b06`）
 - 已整合 `origin/dev_A` 的 Decoder、ALU、Data RAM、单周期 CPU、模块接口文档及全部测试
 - 本机 UTF-8 编码修改和 Vivado 工程路径修改已保留
 - 两个原有 stash 均保留：`stash@{0}`、`stash@{1}`
-- 未执行任何 `git push`
+
+A 获取完整项目（RTL、sim、Vivado 工程、约束、Bitstream、测试程序、文档和答辩材料）：
+
+```bash
+git clone -b work/final-24h https://github.com/smallheightchenshiwei/EGO1_CPU.git
+cd EGO1_CPU
+```
+
+如果 A 已经克隆过仓库：
+
+```bash
+git fetch origin
+git checkout work/final-24h
+git pull --ff-only origin work/final-24h
+```
 
 ---
 
@@ -307,7 +341,7 @@ vivado -mode batch -nojournal -nolog -source vivado/scripts/build_bitstream.tcl
 - 完整文件清单：[doc/项目文件清单.md](doc/项目文件清单.md)
 - 本次更新仅修改 README、最终测试报告、文件清单等文档，并保留模板参考文件；
   未修改 RTL、XDC、Vivado 工程、Bitstream 或既有仿真报告
-- 未执行 `git push`；备份分支和两个 stash 均保留
+- 已推送至远程 `work/final-24h`；未覆盖 `dev_A`、`dev_B`；备份分支和两个 stash 均保留
 
 课程设计报告模板及提交要求已同步到工作区：
 
