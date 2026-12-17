@@ -14,7 +14,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ASSETS = HERE / "assets"
 SCREENSHOT = ROOT / "doc" / "仿真记录" / "Decoder_25项测试全部通过.png"
-OUTPUT = HERE / "EGO1_32位五级流水线CPU_答辩.pptx"
+# 原版 PPT 保留不动；脚本默认生成“最终推荐版”，避免误覆盖原版。
+OUTPUT = HERE / "EGO1_32位五级流水线CPU_答辩_最终推荐版.pptx"
 
 FONT = "Microsoft YaHei"
 NAVY = RGBColor(0x17, 0x36, 0x5D)
@@ -298,7 +299,7 @@ def make_presentation():
     add_header(s, "CPU 总体结构：五级流水线数据通路与控制", 3)
     add_footer(s)
     add_image_fit(s, ASSETS / "cpu_architecture.png", 0.55, 0.98, 12.22, 6.12)
-    add_notes(s, "这是根据最终 RTL 模块接口绘制的总体结构图。从左到右是 IF、ID、EX、MEM、WB 五级；灰色竖条是流水线寄存器。箭头分三类：实线是数据和指令流；绿色虚线是前递；红色是分支重定向和冲刷；橙色是 load-use 暂停；蓝色是写回寄存器堆。重点指出：译码器在 ID，ALU/除法器/分支单元在 EX，数据 RAM 在 MEM，写回选择在 WB。")
+    add_notes(s, "这是根据最终 RTL 模块接口绘制的总体结构图。从左到右是 IF、ID、EX、MEM、WB 五级；灰色竖条是流水线寄存器。箭头分五类：实线是数据和指令流；绿色虚线是前递；红色是分支重定向和冲刷；橙色是 load-use 暂停；蓝色是写回寄存器堆。重点指出：译码器在 ID，ALU/除法器/分支单元在 EX，数据 RAM 在 MEM，写回选择在 WB。")
 
     # ================= Slide 4: stages and registers =================
     s = prs.slides.add_slide(blank)
@@ -320,7 +321,7 @@ def make_presentation():
         {"text": "valid / alu_ctrl / alu_src_imm / wb_sel / reg_we / mem_we / mem_re / branch_type", "size": 14, "color": TEXT},
         {"text": "控制信号随 ID/EX → EX/MEM → MEM/WB 逐级传递；stall 时冻结上游并插入 bubble；flush 时清空控制。", "size": 13, "color": GRAY},
     ])
-    add_notes(s, "五级流水线每级工作：IF 取指、ID 译码读寄存器、EX 计算、MEM 访存、WB 写回。流水寄存器把数据和控住信号一起传到下一拍。控制信号在 ID 级由 Decoder 产生，后面每一级只保留自己需要用的控制位。")
+    add_notes(s, "五级流水线每级工作：IF 取指、ID 译码读寄存器、EX 计算、MEM 访存、WB 写回。流水寄存器把数据和控制信号一起传到下一拍。控制信号在 ID 级由 Decoder 产生，后面每一级只保留自己需要用的控制位。")
 
     # ================= Slide 5: datapath/control =================
     s = prs.slides.add_slide(blank)
@@ -380,7 +381,7 @@ def make_presentation():
         {"text": "I1: LD.W r6, 0(r2) → I2: ADD.W r7, r6, r1：load-use 暂停 1 拍，然后从 MEM/WB 前递 r6。", "size": 12.5},
         {"text": "I0 写 r1 → I1、I2 无关 → I3 在 ID 读 r1：I3 在 ID 时，WB 写回旁路把 r1 送入 ID/EX。", "size": 12.5},
     ])
-    add_notes(s, "数据冒险分三种处理：前递解决绝大多数 RAW；load-use 只能暂停一拍，因为 load 的数据要到 MEM 结束才出来；WB→ID 旁路解决相隔 3 条指令、写和读在同一时钟沿的 RAW。答辩时可以用例子说明。冒险专项测试 30 项全部通过。")
+    add_notes(s, "数据冒险分三种处理：前递用来减少 RAW 冒险造成的停顿；load-use 只能暂停一拍，因为 load 的数据要到 MEM 结束才出来；WB→ID 旁路解决相隔 3 条指令、写和读在同一时钟沿的 RAW。答辩时可以用例子说明。冒险专项测试 30 项全部通过。")
 
     # ================= Slide 7: control hazards =================
     s = prs.slides.add_slide(blank)
@@ -547,15 +548,15 @@ def make_presentation():
     s = prs.slides.add_slide(blank)
     add_header(s, "性能设计、验证与总结", 12)
     add_footer(s)
-    add_card(s, 0.55, 1.05, 6.0, 4.1, "为流水线连续性做的设计", [
+    add_card(s, 0.55, 1.05, 6.0, 4.1, "我们采用的几项设计", [
         "五级流水线 + 指令 ROM/数据 RAM 分开：取指与访存可重叠",
-        "EX/MEM、MEM/WB 前递：减少大部分 RAW 停顿",
+        "EX/MEM、MEM/WB 前递：减少不必要的 RAW 停顿",
         "WB→ID 旁路：解决距离 3 条指令的 RAW，避免漏前递",
         "Load-use 检测：只在必要时暂停 1 拍，保证正确性",
         "分支在 EX 解析并 Flush：控制冒险不会写错状态",
         "当前除法器是组合逻辑（无多周期）；顶层 100 分频到 1 MHz，为组合路径留时序余量",
     ], fill=LIGHT_GREEN, line=GREEN, title_size=17, body_size=12.2)
-    add_card(s, 6.8, 1.05, 5.95, 4.1, "实验验证方式与边界", [
+    add_card(s, 6.8, 1.05, 5.95, 4.1, "我们怎么验证、哪些还没做", [
         "定向测试：basic / boundary / branch；冒险专项 30 项",
         "随机差分：与单周期参考 CPU 逐项比较，576 项状态比较",
         "板级自检：166 条指令、28 项检查，LED 显示 0xA5",
