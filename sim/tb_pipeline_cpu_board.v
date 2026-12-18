@@ -6,8 +6,8 @@
 // 对五级流水线 CPU 做整机验证。
 //
 // 通过判据:
-//   1. 全部 24 条指令自检通过后 r31 应为 0xA5A5A5A5；
-//      失败时为 0xE0 + 失败的测试编号。
+//   1. 全部 32 条指令自检通过后 r31 应为 0xA5A5A5A5；
+//      失败时为 0xC0 + 失败的测试编号（低 8 位通过 LED 可见）。
 //   2. ST.W/LD.W 测试写入的数据 RAM 字 65 应为 0x00000123。
 // 该 Testbench 不清空 ROM，直接运行开发板上将要运行的同一份程序。
 // =====================================================================
@@ -50,7 +50,7 @@ module tb_pipeline_cpu_board;
         @(negedge clk);
         reset = 1'b0;
 
-        // 自检程序共 166 条指令，分支/load-use 会带来额外周期；
+        // 当前自检程序共 208 条指令、36 项检查；分支/load-use 会带来额外周期。
         // 运行 4000 周期足够让程序执行完并停在结尾 B 0 自循环。
         repeat (4000) begin
             @(posedge clk);
@@ -62,13 +62,13 @@ module tb_pipeline_cpu_board;
         $display("r31 (signature) = %h", uut.u_regfile.registers[31]);
 
         if (uut.u_regfile.registers[31] === 32'hA5A5A5A5) begin
-            $display("[PASS] board self-test signature (all 24 instructions)");
+            $display("[PASS] board self-test signature (all 32 instructions)");
             pass_count = pass_count + 1;
         end
         else begin
             $display("[FAIL] board self-test signature expected=a5a5a5a5 actual=%h",
                      uut.u_regfile.registers[31]);
-            $display("       fail code low byte = %h (0xE0 + failed test id)",
+            $display("       fail code low byte = %h (0xC0 + failed test id)",
                      uut.u_regfile.registers[31][7:0]);
             fail_count = fail_count + 1;
         end

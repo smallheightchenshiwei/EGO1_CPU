@@ -99,6 +99,36 @@ module tb_alu;
         alu_ctrl = 4'd9;
         check_result(32'hFFFFFFF1);
 
+        // 11. SLTU：0xFFFFFFFF 作为无符号数大于 1
+        src1 = 32'hFFFFFFFF;
+        src2 = 32'd1;
+        alu_ctrl = 4'd12;
+        check_result(32'd0);
+
+        // 12. SLTU：0 小于 0xFFFFFFFF
+        src1 = 32'd0;
+        src2 = 32'hFFFFFFFF;
+        alu_ctrl = 4'd12;
+        check_result(32'd1);
+
+        // 13. NOR
+        src1 = 32'h0000F0F0;
+        src2 = 32'h00000FF0;
+        alu_ctrl = 4'd13;
+        check_result(32'hFFFF000F);
+
+        // 14. ANDN
+        src1 = 32'h0000F0F0;
+        src2 = 32'h00000FF0;
+        alu_ctrl = 4'd14;
+        check_result(32'h0000F000);
+
+        // 15. ORN
+        src1 = 32'h0000F0F0;
+        src2 = 32'h00000FF0;
+        alu_ctrl = 4'd15;
+        check_result(32'hFFFFF0FF);
+
         #10;
         $display("--------------------------------");
         $display("ALU TEST FINISHED");

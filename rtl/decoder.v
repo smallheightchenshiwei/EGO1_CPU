@@ -58,6 +58,10 @@ localparam ALU_SRA = 4'd8;
 localparam ALU_MUL = 4'd9;
 localparam ALU_DIV = 4'd10;
 localparam ALU_MOD = 4'd11;
+localparam ALU_SLTU = 4'd12;
+localparam ALU_NOR  = 4'd13;
+localparam ALU_ANDN = 4'd14;
+localparam ALU_ORN  = 4'd15;
 
 // 3. 分支控制编码
 
@@ -130,6 +134,16 @@ always @(*) begin
             valid    = 1'b1;
         end
 
+        // SLTU rd, rj, rk
+        (inst[31:15] == 17'b00000000000100101): begin
+            raddr1   = rj;
+            raddr2   = rk;
+            waddr    = rd;
+            alu_ctrl = ALU_SLTU;
+            reg_we   = 1'b1;
+            valid    = 1'b1;
+        end
+
         // AND rd, rj, rk
         (inst[31:15] == 17'b00000000000101001): begin
             raddr1   = rj;
@@ -156,6 +170,36 @@ always @(*) begin
             raddr2   = rk;
             waddr    = rd;
             alu_ctrl = ALU_XOR;
+            reg_we   = 1'b1;
+            valid    = 1'b1;
+        end
+
+        // NOR rd, rj, rk
+        (inst[31:15] == 17'b00000000000101000): begin
+            raddr1   = rj;
+            raddr2   = rk;
+            waddr    = rd;
+            alu_ctrl = ALU_NOR;
+            reg_we   = 1'b1;
+            valid    = 1'b1;
+        end
+
+        // ANDN rd, rj, rk
+        (inst[31:15] == 17'b00000000000101101): begin
+            raddr1   = rj;
+            raddr2   = rk;
+            waddr    = rd;
+            alu_ctrl = ALU_ANDN;
+            reg_we   = 1'b1;
+            valid    = 1'b1;
+        end
+
+        // ORN rd, rj, rk
+        (inst[31:15] == 17'b00000000000101100): begin
+            raddr1   = rj;
+            raddr2   = rk;
+            waddr    = rd;
+            alu_ctrl = ALU_ORN;
             reg_we   = 1'b1;
             valid    = 1'b1;
         end
@@ -196,6 +240,28 @@ always @(*) begin
             waddr      = rd;
             imm        = {27'b0, inst[14:10]};
             alu_ctrl   = ALU_SLL;
+            alu_src_imm = 1'b1;
+            reg_we     = 1'b1;
+            valid      = 1'b1;
+        end
+
+        // SRLI.W rd, rj, ui5
+        (inst[31:15] == 17'b00000000010001001): begin
+            raddr1     = rj;
+            waddr      = rd;
+            imm        = {27'b0, inst[14:10]};
+            alu_ctrl   = ALU_SRL;
+            alu_src_imm = 1'b1;
+            reg_we     = 1'b1;
+            valid      = 1'b1;
+        end
+
+        // SRAI.W rd, rj, ui5
+        (inst[31:15] == 17'b00000000010010001): begin
+            raddr1     = rj;
+            waddr      = rd;
+            imm        = {27'b0, inst[14:10]};
+            alu_ctrl   = ALU_SRA;
             alu_src_imm = 1'b1;
             reg_we     = 1'b1;
             valid      = 1'b1;
@@ -242,6 +308,17 @@ always @(*) begin
             valid       = 1'b1;
         end
 
+        // SLTI rd, rj, si12
+        (inst[31:22] == 10'b0000001000): begin
+            raddr1      = rj;
+            waddr       = rd;
+            imm         = {{20{inst[21]}}, inst[21:10]};
+            alu_ctrl    = ALU_SLT;
+            alu_src_imm = 1'b1;
+            reg_we      = 1'b1;
+            valid       = 1'b1;
+        end
+
         // LU12I.W rd, si20
         (inst[31:25] == 7'b0001010): begin
             waddr    = rd;
@@ -268,6 +345,17 @@ always @(*) begin
             waddr       = rd;
             imm         = {20'b0, inst[21:10]};
             alu_ctrl    = ALU_OR;
+            alu_src_imm = 1'b1;
+            reg_we      = 1'b1;
+            valid       = 1'b1;
+        end
+
+        // XORI rd, rj, ui12
+        (inst[31:22] == 10'b0000001111): begin
+            raddr1      = rj;
+            waddr       = rd;
+            imm         = {20'b0, inst[21:10]};
+            alu_ctrl    = ALU_XOR;
             alu_src_imm = 1'b1;
             reg_we      = 1'b1;
             valid       = 1'b1;

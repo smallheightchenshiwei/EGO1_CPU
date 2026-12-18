@@ -4,7 +4,7 @@
 // pipeline_cpu.v
 // 32 位五级流水线 CPU：IF -> ID -> EX -> MEM -> WB
 //
-// 指令编码与语义完全复用 rtl/decoder.v 的 24 条指令。
+// 指令编码与语义完全复用 rtl/decoder.v 的 32 条指令。
 // 主要特性:
 //   * IF/ID、ID/EX、EX/MEM、MEM/WB 四级流水寄存器
 //   * EX/MEM 与 MEM/WB 数据前递（forwarding_unit）

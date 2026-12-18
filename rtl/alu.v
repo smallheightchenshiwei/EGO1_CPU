@@ -19,6 +19,10 @@ module alu (
     localparam ALU_SRL = 4'd7;
     localparam ALU_SRA = 4'd8;
     localparam ALU_MUL = 4'd9;
+    localparam ALU_SLTU = 4'd12;
+    localparam ALU_NOR  = 4'd13;
+    localparam ALU_ANDN = 4'd14;
+    localparam ALU_ORN  = 4'd15;
 
     always @(*) begin
         case (alu_ctrl)
@@ -52,6 +56,18 @@ module alu (
 
             ALU_MUL:
                 result = src1 * src2;
+
+            ALU_SLTU:
+                result = ({1'b0, src1} < {1'b0, src2}) ? 32'd1 : 32'd0;
+
+            ALU_NOR:
+                result = ~(src1 | src2);
+
+            ALU_ANDN:
+                result = src1 & ~src2;
+
+            ALU_ORN:
+                result = src1 | ~src2;
 
             default:
                 result = 32'b0;

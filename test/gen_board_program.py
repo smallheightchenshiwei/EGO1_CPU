@@ -12,14 +12,15 @@
 #   test/board_program.lst        带 PC 与测试编号的清单
 #
 # 测试程序:
-#   * 覆盖全部 24 条指令（ALU、移位、乘除、访存、分支、跳转、BL）
-#   * 使用 BNE 比较结果与期望值；不匹配时 r31=0xE0+测试编号，跳转到结尾自循环
+#   * 覆盖全部 32 条指令（ALU、移位、乘除、访存、分支、跳转、BL 和 8 条新增指令）
+#   * 使用 BNE 比较结果与期望值；不匹配时 r31=0xC0+测试编号，跳转到结尾自循环
 #   * 全部通过时 r31=0xA5A5A5A5，然后进入结尾自循环
 #   * 程序不依赖任何外部输入，开发板上电/复位后自动运行
 #
 # 寄存器约定:
-#   r0=0, r1=BL 链接寄存器, r2=被测结果, r3=期望值, r4..r7=操作数
-#   r20..r22=分支测试变量, r28=数据 RAM 基址(256), r31=测试签名
+#   r0=0, r1=BL 链接寄存器, r2=被测结果, r3=期望值, r4..r8=操作数
+#   r20..r22=分支测试变量, r28=数据 RAM 基址(256), r31=测试签名/失败码
+#   失败码只通过 8 位 LED 观察，所以使用 0xC0+测试编号；成功签名低字节为 0xA5。
 # =====================================================================
 import os
 
@@ -40,10 +41,18 @@ OP_SRA  = 0b00000000000110000
 OP_MUL  = 0b00000000000111000
 OP_DIV  = 0b00000000001000000
 OP_MOD  = 0b00000000001000001
+OP_SLTU = 0b00000000000100101
+OP_NOR  = 0b00000000000101000
+OP_ANDN = 0b00000000000101101
+OP_ORN  = 0b00000000000101100
+OP_SRLI = 0b00000000010001001
+OP_SRAI = 0b00000000010010001
 
 OP_ADDI = 0b0000001010
+OP_SLTI = 0b0000001000
 OP_ANDI = 0b0000001101
 OP_ORI  = 0b0000001110
+OP_XORI = 0b0000001111
 OP_LD   = 0b0010100010
 OP_ST   = 0b0010100110
 OP_BEQ  = 0b010110
@@ -51,6 +60,9 @@ OP_BNE  = 0b010111
 OP_BLT  = 0b011000
 OP_B    = 0b010100
 OP_BL   = 0b010101
+
+# 失败码只通过 8 位 LED 观察；成功签名为 0xA5A5A5A5，低字节 0xA5。
+FAIL_CODE_BASE = 0xC0
 
 
 def enc_r(op, rd, rj, rk):
@@ -67,6 +79,10 @@ def enc_lu12i(rd, imm20):
 
 def enc_slli(rd, rj, shamt):
     return (0b00000000010000001 << 15) | ((shamt & 0x1F) << 10) | ((rj & 0x1F) << 5) | (rd & 0x1F)
+
+
+def enc_2ri5(op, rd, rj, shamt):
+    return ((op & 0x1FFFF) << 15) | ((shamt & 0x1F) << 10) | ((rj & 0x1F) << 5) | (rd & 0x1F)
 
 
 class Asm:
@@ -145,9 +161,12 @@ class Asm:
                 self.emit(enc_i12(OP_ORI, rd, rd, value & 0xFFF))
 
     def fail_code(self, test_id):
-        code = 0xE0 + test_id
+        # 只通过 8 位 LED 观察结果，因此失败码必须落在 8 位且避开成功值 0xA5。
+        code = FAIL_CODE_BASE + test_id
         if code > 0xFF:
             raise ValueError('too many tests for 8-bit fail code')
+        if code == 0xA5:
+            raise ValueError('failure code conflicts with success LED signature')
         return code
 
     def check(self, actual, expected, desc):
@@ -358,7 +377,57 @@ def build_program():
     a.load_const(3, 0)
     a.check(22, 3, 'BL skips wrong path')
 
-    # ---------------- 14. 全部通过，写入签名，进入自循环 ----------------
+    # ---------------- 14. 新增 8 条指令 ----------------
+    # SLTU：无符号比较，0xFFFFFFFF 不能按有符号数 -1 处理
+    a.load_const(4, 0xFFFFFFFF)
+    a.emit(enc_i12(OP_ADDI, 5, 0, 1))
+    a.emit(enc_r(OP_SLTU, 2, 4, 5))
+    a.load_const(3, 0)
+    a.check(2, 3, 'SLTU unsigned')
+
+    # SLTI：立即数负数符号扩展 + 有符号比较
+    a.emit(enc_i12(OP_SLTI, 2, 0, 0xFFF))
+    a.load_const(3, 0)
+    a.check(2, 3, 'SLTI sign-extended immediate')
+
+    # NOR：~(0xFFFFFFFF | 0) = 0
+    a.load_const(4, 0xFFFFFFFF)
+    a.load_const(5, 0)
+    a.emit(enc_r(OP_NOR, 2, 4, 5))
+    a.load_const(3, 0)
+    a.check(2, 3, 'NOR')
+
+    # ANDN：0xFFFFFFFF & ~0 = 0xFFFFFFFF
+    a.load_const(4, 0xFFFFFFFF)
+    a.load_const(5, 0)
+    a.emit(enc_r(OP_ANDN, 2, 4, 5))
+    a.load_const(3, 0xFFFFFFFF)
+    a.check(2, 3, 'ANDN')
+
+    # ORN：0 | ~0 = 0xFFFFFFFF
+    a.load_const(4, 0)
+    a.load_const(5, 0)
+    a.emit(enc_r(OP_ORN, 2, 4, 5))
+    a.load_const(3, 0xFFFFFFFF)
+    a.check(2, 3, 'ORN')
+
+    # XORI：0 ^ 0x800 = 0x00000800（零扩展）
+    a.emit(enc_i12(OP_XORI, 2, 0, 0x800))
+    a.load_const(3, 0x800)
+    a.check(2, 3, 'XORI zero-extended immediate')
+
+    # SRLI.W：0x80000000 逻辑右移 31 位 = 1
+    a.load_const(4, 0x80000000)
+    a.emit(enc_2ri5(OP_SRLI, 2, 4, 31))
+    a.load_const(3, 1)
+    a.check(2, 3, 'SRLI.W')
+
+    # SRAI.W：0x80000000 算术右移 31 位 = 0xFFFFFFFF
+    a.emit(enc_2ri5(OP_SRAI, 2, 4, 31))
+    a.load_const(3, 0xFFFFFFFF)
+    a.check(2, 3, 'SRAI.W')
+
+    # ---------------- 15. 全部通过，写入签名，进入自循环 ----------------
     a.emit(enc_lu12i(31, 0xA5A5A))
     a.emit(enc_i12(OP_ORI, 31, 31, 0x5A5))
     a.label('end_loop')
@@ -383,8 +452,8 @@ def write_rom(a):
     lines.append('// 256 x 32 指令 ROM。默认内容为 EGO1 开发板自检测试程序，')
     lines.append('// 由 test/gen_board_program.py 自动生成，请勿手工修改程序内容。')
     lines.append('//')
-    lines.append('// 通过条件: 全部 24 条指令的自检通过后 r31 = 0xA5A5A5A5，')
-    lines.append('// 否则 r31 = 0xE0 + 失败的测试编号 (0xE1..0xFC)。')
+    lines.append('// 通过条件: 全部 32 条指令的自检通过后 r31 = 0xA5A5A5A5，')
+    lines.append('// 否则 r31 = 0xC0 + 失败的测试编号 (0xC1..0xE4，8 位 LED 可见)。')
     lines.append('// 仿真测试可在运行时通过层次化路径改写 rom 数组。')
     lines.append('// =====================================================================')
     lines.append('module inst_rom (')
@@ -423,7 +492,7 @@ def write_rom(a):
             f.write('%04X: %08X\n' % (idx * 4, w))
         f.write('\n; tests:\n')
         for tid, desc in a.tests:
-            f.write('; fail code 0x%02X : test %d : %s\n' % (0xE0 + tid, tid, desc))
+            f.write('; fail code 0x%02X : test %d : %s\n' % (FAIL_CODE_BASE + tid, tid, desc))
 
     return len(a.words), len(a.tests)
 
@@ -433,7 +502,7 @@ def main():
     n_instr, n_tests = write_rom(a)
     print('generated %d instructions, %d self-checks' % (n_instr, n_tests))
     print('total words used: %d / 256' % len(a.words))
-    print('pass signature: 0xA5A5A5A5, fail codes: 0xE0 + test_id')
+    print('pass signature: 0xA5A5A5A5, fail codes: 0x%02X + test_id' % FAIL_CODE_BASE)
     print('wrote rtl/inst_rom.v, test/board_program.hex, test/board_program.lst')
 
 

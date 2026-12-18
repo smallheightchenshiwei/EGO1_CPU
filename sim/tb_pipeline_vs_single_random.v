@@ -75,9 +75,17 @@ module tb_pipeline_vs_single_random;
     localparam [16:0] OP_MUL = 17'b00000000000111000;
     localparam [16:0] OP_DIV = 17'b00000000001000000;
     localparam [16:0] OP_MOD = 17'b00000000001000001;
+    localparam [16:0] OP_SLTU = 17'b00000000000100101;
+    localparam [16:0] OP_NOR  = 17'b00000000000101000;
+    localparam [16:0] OP_ANDN = 17'b00000000000101101;
+    localparam [16:0] OP_ORN  = 17'b00000000000101100;
+    localparam [16:0] OP_SRLI = 17'b00000000010001001;
+    localparam [16:0] OP_SRAI = 17'b00000000010010001;
     localparam [9:0]  OP_ADDI = 10'b0000001010;
     localparam [9:0]  OP_ANDI = 10'b0000001101;
     localparam [9:0]  OP_ORI  = 10'b0000001110;
+    localparam [9:0]  OP_SLTI = 10'b0000001000;
+    localparam [9:0]  OP_XORI = 10'b0000001111;
     localparam [9:0]  OP_LD   = 10'b0010100010;
     localparam [9:0]  OP_ST   = 10'b0010100110;
     localparam [5:0]  OP_B    = 6'b010100;
@@ -139,6 +147,16 @@ module tb_pipeline_vs_single_random;
         input [4:0] shamt;
         begin
             enc_slli = {17'b00000000010000001, shamt, rj, rd};
+        end
+    endfunction
+
+    function [31:0] enc_2ri5;
+        input [16:0] op;
+        input [4:0] rd;
+        input [4:0] rj;
+        input [4:0] shamt;
+        begin
+            enc_2ri5 = {op, shamt, rj, rd};
         end
     endfunction
 
@@ -253,7 +271,7 @@ module tb_pipeline_vs_single_random;
                 use_reg = have_dest ? last_dest : 5'd17;
 
                 // 第一条: 使用该测试数据的 I 型/访存指令
-                cat = idx % 8;
+                cat = idx % 12;
                 case (cat)
                     0: begin // ADDI.W
                         prog[pc_idx] = enc_i12(OP_ADDI, rd_sel, use_reg, rnd[11:0]);
@@ -297,6 +315,30 @@ module tb_pipeline_vs_single_random;
                         prog[pc_idx] = enc_i12(OP_ST, use_reg, 5'd28, imm12);
                         pc_idx = pc_idx + 1;
                     end
+                    7: begin // SLTI
+                        prog[pc_idx] = enc_i12(OP_SLTI, rd_sel, use_reg, rnd[11:0]);
+                        pc_idx = pc_idx + 1;
+                        last_dest = rd_sel;
+                        have_dest = 1;
+                    end
+                    8: begin // XORI
+                        prog[pc_idx] = enc_i12(OP_XORI, rd_sel, use_reg, rnd[11:0]);
+                        pc_idx = pc_idx + 1;
+                        last_dest = rd_sel;
+                        have_dest = 1;
+                    end
+                    9: begin // SRLI.W
+                        prog[pc_idx] = enc_2ri5(OP_SRLI, rd_sel, use_reg, rnd[4:0]);
+                        pc_idx = pc_idx + 1;
+                        last_dest = rd_sel;
+                        have_dest = 1;
+                    end
+                    10: begin // SRAI.W
+                        prog[pc_idx] = enc_2ri5(OP_SRAI, rd_sel, use_reg, rnd[4:0]);
+                        pc_idx = pc_idx + 1;
+                        last_dest = rd_sel;
+                        have_dest = 1;
+                    end
                     default: begin // ADDI.W，使用随机数据的另外 12 位
                         prog[pc_idx] = enc_i12(OP_ADDI, rd_sel, use_reg, rnd[27:16]);
                         pc_idx = pc_idx + 1;
@@ -311,7 +353,7 @@ module tb_pipeline_vs_single_random;
                 rt_rd = 5'd23 + (scratch_ctr % 5);
                 rt_rs1 = have_dest ? last_dest : 5'd17;
                 rt_rs2 = 5'd1 + (idx % 22);
-                rt_sel = rnd[15:12] % 12;
+                rt_sel = rnd[15:12];
                 case (rt_sel)
                     0:  rt_opcode = OP_ADD;
                     1:  rt_opcode = OP_SUB;
@@ -324,7 +366,11 @@ module tb_pipeline_vs_single_random;
                     8:  rt_opcode = OP_SRA;
                     9:  rt_opcode = OP_MUL;
                     10: rt_opcode = OP_DIV;
-                    default: rt_opcode = OP_MOD;
+                    11: rt_opcode = OP_MOD;
+                    12: rt_opcode = OP_SLTU;
+                    13: rt_opcode = OP_NOR;
+                    14: rt_opcode = OP_ANDN;
+                    default: rt_opcode = OP_ORN;
                 endcase
                 prog[pc_idx] = enc3r(rt_opcode, rt_rd, rt_rs1, rt_rs2);
                 pc_idx = pc_idx + 1;
